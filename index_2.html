@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>하나 마이웰스 프로토타입</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* 레이아웃: 왼쪽 휴대폰 목업(S1~S9), 오른쪽 시연 패널(손님 유형·이벤트 로그). 좁은 화면에서는 위아래로 쌓음 */
+:root{
+  --bg:#eef1f0; --panel:#ffffff; --ink:#1b2a2a; --sub:#5d6f6e; --line:#d9e1e0;
+  --green:#008485; --green-d:#006667; --green-t:#e1f2f1; --warn:#b4540a; --warn-t:#fdeedd; --bad:#b3261e;
+  --card:#fff; --field:#fff; --field2:#eef0f0; --track:#e3eceb; --pg:#fff;
+  --font:'Noto Sans KR',-apple-system,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font);color-scheme:light;font-size:15px;line-height:1.5}
+button{font-family:inherit;font-size:inherit;cursor:pointer}
+.stage{display:flex;gap:24px;justify-content:center;align-items:flex-start;padding:24px 16px;flex-wrap:wrap}
+.phone{--card:#1c2026; --field:#262c33; --field2:#262c33; --track:#2c343b; --pg:#12171c; --ink:#f2f5f6; --sub:#9aa7ad; --line:#2c343b;
+  --green:#0aa896; --green-d:#08897a; --green-t:rgba(10,168,150,.18); --warn:#f2b64a; --warn-t:rgba(242,169,0,.14);
+  color:var(--ink);width:100%;max-width:390px;height:780px;background:var(--pg);border:1px solid #2c343b;border-radius:28px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 2px 0 var(--line)}
+.status{height:28px;flex:none;background:var(--pg);display:flex;justify-content:space-between;align-items:center;padding:0 22px;font-size:12px;color:var(--sub)}
+.appbar{flex:none;height:48px;display:flex;align-items:center;gap:8px;padding:0 12px;border-bottom:1px solid var(--line)}
+.appbar .t{font-weight:700;font-size:16px;flex:1}
+.back{border:0;background:none;font-size:20px;width:32px;height:32px;color:var(--ink)}
+.screen{flex:1;overflow-y:auto;padding:16px;background:var(--pg)}
+.screen.hero{background:linear-gradient(180deg,#0f3b35 0,#13262a 230px,#12171c 420px)}
+.tag{font-size:11px;color:var(--sub);border:1px solid var(--line);border-radius:6px;padding:1px 6px;background:var(--field)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px;margin-bottom:12px}
+.card h3{margin:0 0 6px;font-size:15px}
+.muted{color:var(--sub);font-size:13px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.btn{border:0;background:var(--green);color:#fff;border-radius:999px;padding:12px 14px;font-weight:700;width:100%}
+.btn:hover{background:var(--green-d)}
+.btn:disabled{background:#b9c7c6;cursor:not-allowed}
+.btn.ghost{background:transparent;color:#3fd2bf;border:1px solid #2a8f84}
+.btn.white{background:#fff;color:#111}
+.btn.white:hover{background:#e9eeee}
+.btn.sm{width:auto;padding:8px 12px;font-size:13px}
+:focus-visible{outline:3px solid #f2a900;outline-offset:2px}
+.banner{background:linear-gradient(135deg,#173a33,#1c2026 70%);border:1px solid #24493f;color:#fff;border-radius:18px;padding:16px;position:relative;cursor:pointer;margin-bottom:12px}
+.banner b{font-size:18px}
+.banner .x{position:absolute;right:8px;top:6px;border:0;background:none;color:#fff;font-size:18px;width:32px;height:32px}
+.banner p{margin:4px 0 0;font-size:13px;color:#b9c6c9}
+.banner .tg{display:inline-block;font-size:11px;color:#3fd2bf;border:1px solid #2a8f84;border-radius:999px;padding:1px 8px;margin-bottom:6px}
+.bar{height:10px;border-radius:5px;background:var(--track);overflow:hidden;display:flex}
+.bar i{display:block;height:100%}
+.legend{display:flex;gap:12px;flex-wrap:wrap;margin-top:8px;font-size:12px;color:var(--sub)}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:4px}
+.big{font-size:26px;font-weight:700;font-variant-numeric:tabular-nums}
+.pill{display:inline-block;font-size:12px;padding:2px 8px;border-radius:999px;background:var(--green-t);color:#3fd2bf;font-weight:500}
+.pill.warn{background:var(--warn-t);color:var(--warn)}
+.notice{background:var(--warn-t);border:1px solid rgba(242,169,0,.35);color:var(--ink);border-radius:12px;padding:12px;margin-bottom:12px;font-size:14px}
+.check{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--line)}
+.check:last-child{border-bottom:0}
+.check input{margin-top:4px;width:18px;height:18px}
+label.f{display:block;font-size:13px;color:var(--sub);margin:10px 0 4px}
+input[type=number],select{width:100%;padding:10px;border:1px solid var(--line);border-radius:12px;font:inherit;background:var(--field);color:var(--ink)}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{border:1px solid var(--line);background:var(--field);border-radius:999px;padding:6px 12px;font-size:13px;color:var(--ink)}
+.chip[aria-pressed=true]{background:var(--green);border-color:var(--green);color:#fff}
+.res{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}
+.res div{background:var(--green-t);border-radius:12px;padding:10px}
+.res div.b{background:var(--field2)}
+.res small{display:block;color:var(--sub);font-size:12px}
+.res strong{font-size:17px;font-variant-numeric:tabular-nums}
+.side{width:100%;max-width:420px;display:flex;flex-direction:column;gap:12px}
+.side .card{margin:0;border-radius:14px}
+.side .chip[aria-pressed=true]{color:#fff}
+.side h2{margin:0 0 8px;font-size:14px}
+.log{font-size:12px;font-family:ui-monospace,Menlo,Consolas,monospace;background:#12201f;color:#cfe9e6;border-radius:10px;padding:10px;max-height:210px;overflow:auto;min-height:60px}
+.log div{padding:1px 0;white-space:pre-wrap}
+.note{font-size:12px;color:var(--sub)}
+.done{text-align:center;padding:24px 8px}
+.done .ok{width:48px;height:48px;border-radius:50%;background:var(--green);color:#fff;display:flex;align-items:center;justify-content:center;margin:0 auto 10px;font-size:24px}
+.spin{width:36px;height:36px;border:4px solid var(--green-t);border-top-color:var(--green);border-radius:50%;margin:0 auto 12px;animation:r 0.9s linear infinite}
+@keyframes r{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.spin{animation:none}}
+.topbar{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.myico{width:34px;height:34px;border-radius:50%;border:2px solid #e9eeee;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700}
+.tbr{display:flex;gap:8px;align-items:center}
+.simple{background:#d3d7d9;color:#111;border-radius:10px;padding:5px 10px;font-size:13px;font-weight:700}
+.bell{width:34px;height:34px;border-radius:50%;border:2px solid #e9eeee;position:relative;font-size:11px;display:flex;align-items:center;justify-content:center}
+.bell:after{content:'';position:absolute;right:-2px;top:-2px;width:9px;height:9px;border-radius:50%;background:#ff4d67}
+.strip{background:#0b0e11;border-radius:14px;padding:12px 14px;font-size:14px;margin-bottom:18px;display:flex;justify-content:space-between;align-items:center}
+.acct{text-align:center;margin-bottom:14px}
+.acct .k{font-size:14px;color:#c9d3d5}
+.acct .n{font-size:15px;margin:4px 0}
+.acct .exp{font-size:12px;color:#4ea1ff}
+.acct .amt{font-size:28px;font-weight:700;margin:6px 0 14px;font-variant-numeric:tabular-nums}
+.acct .bs{display:flex;gap:10px;justify-content:center}
+.acct .bs .btn{width:128px}
+.allacct{background:#0b0e11;border-radius:16px;padding:16px;margin:20px 0 12px;display:flex;justify-content:space-between;font-weight:700}
+.allacct span:last-child{font-weight:400;color:#c9d3d5}
+.qgrid{background:var(--card);border-radius:18px;padding:16px 8px;display:grid;grid-template-columns:repeat(3,1fr);gap:14px 0;margin-bottom:12px}
+.qgrid div{text-align:center;font-size:13px}
+.qgrid i{display:flex;width:38px;height:38px;border-radius:12px;margin:0 auto 6px;align-items:center;justify-content:center;font-style:normal;font-weight:700;font-size:15px}
+.myasset{background:var(--card);border-radius:18px;padding:16px;margin-bottom:12px}
+.myasset .r{display:flex;justify-content:space-between;align-items:center;color:var(--sub);font-size:13px}
+.myasset .t{display:flex;align-items:center;gap:8px}
+.consult{display:inline-flex;align-items:center;gap:5px;border:1px solid #2a8f84;background:transparent;color:#3fd2bf;border-radius:999px;padding:3px 10px 3px 8px;font-size:12px;font-weight:500}
+.consult:hover{background:rgba(10,168,150,.16)}
+.consult .ic{position:relative;width:14px;height:11px;border:1.6px solid currentColor;border-radius:4px;display:inline-block}
+.consult .ic:after{content:'';position:absolute;left:2px;bottom:-5px;width:5px;height:5px;border-left:1.6px solid currentColor;border-bottom:1.6px solid currentColor;transform:skewY(-35deg);background:#1c2026}
+.consultmsg{margin-top:10px;background:#12171c;border-radius:12px;padding:10px 12px;font-size:12px;color:#c9d3d5}
+.myasset .a{display:flex;justify-content:space-between;align-items:center;margin-top:8px;font-size:22px;font-weight:700;font-variant-numeric:tabular-nums}
+.myasset .a .btn{width:auto;padding:6px 14px;font-size:13px;background:#3a4a4b}
+</style>
+</head>
+<body>
+<div class="stage">
+  <div class="phone" id="phone" aria-label="하나 마이웰스 앱 화면">
+    <div class="status"><span>9:41</span><span>목업 · 더미 데이터</span></div>
+    <div class="appbar"><button class="back" id="back" aria-label="뒤로" hidden>‹</button><span class="t" id="title">하나원큐</span><span class="tag" id="sid">S1</span></div>
+    <div class="screen" id="screen"></div>
+  </div>
+
+  <aside class="side" aria-label="시연 패널">
+    <div class="card">
+      <h2>시연 설정: 손님 유형</h2>
+      <div class="chips" id="personas" role="group" aria-label="손님 유형"></div>
+      <p class="note" id="personaNote" style="margin:8px 0 0"></p>
+      <label class="f" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="failConnect"> 연결 실패 시연 (F11)</label>
+      <label class="f" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="noIncome"> 소득 추정 불가 시연 (S8)</label>
+    </div>
+    <div class="card">
+      <h2>화면 바로가기</h2>
+      <div class="chips" id="jump" role="group" aria-label="화면 바로가기"></div>
+    </div>
+    <div class="card">
+      <h2>이벤트 로그 (PRD 10번)</h2>
+      <div class="log" id="log" aria-live="polite"></div>
+      <p class="note" style="margin:8px 0 0">모든 화면은 더미 데이터이고 실제 고객 정보나 계좌와 연결되지 않습니다. 금액·세율·소득 구간은 예시이며 실제 상품·세법 기준은 확인이 필요합니다.</p>
+    </div>
+  </aside>
+</div>
+
+<script>
+(function(){
+  var PERSONAS = [
+    {id:'A', label:'A. 미연결 (VM 또는 1억 이상)', target:true,  asset:false, hi:false, note:'배너 노출, 자산 연결 전. 연결 전 총자산은 하나은행 보유 자산 기준입니다.'},
+    {id:'B', label:'B. 자산·건강보험공단 연결', target:true,  asset:true,  hi:true,  note:'바로 대시보드로 이동하고 소득 구간 추천까지 봅니다.'},
+    {id:'C', label:'C. 자산만 연결 (건강보험공단 미연결)', target:true, asset:true, hi:false, note:'S5에서 건강보험료 연결 안내 카드가 보입니다.'},
+    {id:'D', label:'D. 대상 아님', target:false, asset:false, hi:false, note:'VM이 아니고 총자산이 기준 미만이면 배너가 보이지 않습니다.'}
+  ];
+  var SCREENS = {S1:'메인',S2:'자산 연결 안내',S3:'연결 진행·결과',S4:'마이웰스 대시보드',S5:'절세상품 추천',S6:'추가납입',S7:'상품가입',S8:'안내',S9:'연금 시뮬레이션'};
+  var st = {persona:'A', screen:'S1', stack:[], dismissed:false, asset:false, hi:false, target:true,
+            selProd:null, connectState:'idle', connectErr:false,
+            sim:{age:45, retire:60, pay:50, rate:3.0, years:20, scope:'all', credit:13.2},
+            done:null, addAmt:100, consentJoin:false};
+  var $ = function(id){return document.getElementById(id);};
+  var screenEl=$('screen'), titleEl=$('title'), sidEl=$('sid'), backEl=$('back'), logEl=$('log');
+
+  function ev(name, props){
+    var t = new Date(); var s = ('0'+t.getHours()).slice(-2)+':'+('0'+t.getMinutes()).slice(-2)+':'+('0'+t.getSeconds()).slice(-2);
+    var d = document.createElement('div');
+    d.textContent = s+'  '+name+(props?'  '+props:'');
+    logEl.insertBefore(d, logEl.firstChild);
+    while(logEl.children.length>40) logEl.removeChild(logEl.lastChild);
+  }
+  function fmt(man){ // 만원 단위 → 문자열
+    var v=Math.round(man);
+    if(Math.abs(v)>=10000){ var e=Math.floor(v/10000), r=v%10000; return e+'억'+(r?(' '+r.toLocaleString('ko-KR')+'만'):'')+'원'; }
+    return v.toLocaleString('ko-KR')+'만원';
+  }
+  function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+
+  function applyPersona(id){
+    var p = PERSONAS.filter(function(x){return x.id===id;})[0];
+    st.persona=id; st.target=p.target; st.asset=p.asset; st.hi=p.hi; st.dismissed=false;
+    st.stack=[]; st.screen='S1'; st.done=null; st.connectState='idle';
+    $('personaNote').textContent=p.note;
+    renderControls(); render();
+  }
+  function renderControls(){
+    var pe=$('personas'); pe.innerHTML='';
+    PERSONAS.forEach(function(p){
+      var b=document.createElement('button'); b.className='chip'; b.textContent=p.label;
+      b.setAttribute('aria-pressed', p.id===st.persona?'true':'false');
+      b.onclick=function(){applyPersona(p.id);}; pe.appendChild(b);
+    });
+    var j=$('jump'); j.innerHTML='';
+    Object.keys(SCREENS).forEach(function(k){
+      var b=document.createElement('button'); b.className='chip'; b.textContent=k+' '+SCREENS[k];
+      b.setAttribute('aria-pressed', k===st.screen?'true':'false');
+      b.onclick=function(){st.stack=[]; go(k,true);}; j.appendChild(b);
+    });
+  }
+  function go(s, noPush){
+    if(!noPush) st.stack.push(st.screen);
+    st.screen=s; st.done=null;
+    if(s==='S3'){ /* 진행은 startConnect에서 처리 */ }
+    renderControls(); render();
+  }
+  function back(){ var p=st.stack.pop(); if(p){ st.screen=p; st.done=null; renderControls(); render(); } }
+  backEl.onclick=back;
+
+  function assetData(){
+    var hana = {dep:12000, pen:4000, fund:0, etc:0};          // 하나은행 보유 (만원)
+    var other = {dep:3000, pen:6200, fund:8000, etc:2800};     // 연결 시 합산되는 타사 (더미)
+    var a = {dep:hana.dep, pen:hana.pen, fund:hana.fund, etc:hana.etc};
+    if(st.asset){ a.dep+=other.dep; a.pen+=other.pen; a.fund+=other.fund; a.etc+=other.etc; }
+    a.total=a.dep+a.pen+a.fund+a.etc; a.hanaPen=hana.pen; a.allPen=hana.pen+other.pen;
+    return a;
+  }
+  var LIMIT=900, PAID=480; // 연금저축+IRP 세액공제 대상 납입 한도·올해 납입 (만원, 더미)
+
+  /* ---------- 화면 ---------- */
+  function sMain(){
+    var a=assetData();
+    var h='<div class="topbar"><span class="myico" aria-hidden="true">MY</span><span class="tbr"><span class="simple">홈 간편</span><span class="bell" aria-label="알림">알림</span></span></div>';
+    h+='<div class="strip"><span>공지 안내 영역 (목업)</span><span aria-hidden="true">×</span></div>';
+    h+='<div class="acct"><div class="k">입출금 <b>급여</b></div><div class="n">하나은행 000-000000-00000</div><div class="amt">1,284,300원</div><div class="bs"><button class="btn white" type="button" tabindex="-1">가져오기</button><button class="btn" type="button" tabindex="-1">보내기</button></div></div>';
+    h+='<div class="allacct"><span>전체계좌</span><span>보기 ›</span></div>';
+    if(st.target && !st.dismissed){
+      ev('banner_view','segment='+(st.persona==='A'?'unconnected':'connected')+' group=test');
+      h+='<div class="banner" id="bn" role="button" tabindex="0" aria-label="하나 마이웰스 배너. 눌러서 이동"><button class="x" id="bnx" aria-label="배너 닫기">×</button><span class="tg">마이웰스</span><br><b>하나 마이웰스</b><p>내 자산을 한눈에 보고,<br>소득에 맞는 절세 방법을 확인해 보세요</p></div>';
+    } else if(!st.target){
+      h+='<p class="muted" style="text-align:center">이 손님에게는 배너가 보이지 않습니다 (F2).</p>';
+    } else {
+      h+='<p class="muted" style="text-align:center">배너를 닫았습니다. 설정한 기간 동안 다시 보이지 않습니다 (F12).<br><button class="btn sm ghost" id="bnr" style="margin-top:8px">시연용: 배너 다시 보기</button></p>';
+    }
+    h+='<div class="qgrid"><div><i style="background:#3a2f22;color:#e0b070">퇴</i>퇴직연금</div><div><i style="background:#3a2f1c;color:#f2a900">공</i>공과금</div><div><i style="background:#3a2230;color:#ff6b9a">놀</i>놀이터</div><div><i style="background:#2f2240;color:#b08cff">이</i>이벤트</div><div><i style="background:#1d3042;color:#5aa9ff">청</i>청약계산기</div><div><i style="background:#2b3238;color:#c9d3d5">+</i>메뉴 추가</div></div>';
+    h+='<div class="myasset"><div class="r"><span class="t"><b style="color:var(--ink);font-size:16px">내 자산</b><button class="consult" id="consult" type="button" aria-label="맞춤형 상담하기"><span class="ic" aria-hidden="true"></span>맞춤형 상담하기</button></span></div><div class="a"><span>'+(st.asset?'360,000,000':'160,000,000')+'원</span><button class="btn" type="button" tabindex="-1">분석</button></div><div id="consultmsg" class="consultmsg" hidden>맞춤형 상담은 기존 상담 화면으로 연결되는 영역입니다 (목업).</div></div>';
+    return h;
+  }
+  function bindMain(){
+    var bn=$('bn'); if(bn){
+      var open=function(){ ev('banner_click','connected='+st.asset); go(st.asset?'S4':'S2'); };
+      bn.onclick=function(e){ if(e.target.id==='bnx') return; open(); };
+      bn.onkeydown=function(e){ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); open(); } };
+    }
+    var x=$('bnx'); if(x) x.onclick=function(e){ e.stopPropagation(); st.dismissed=true; ev('banner_close'); render(); };
+    var cs=$('consult'); if(cs) cs.onclick=function(){ ev('consult_click'); var m=$('consultmsg'); m.hidden=!m.hidden; };
+    var r=$('bnr'); if(r) r.onclick=function(){ st.dismissed=false; render(); };
+  }
+
+  function sConnectIntro(){
+    return '<div class="card"><h3>흩어진 자산을 한 화면에서 확인해 보세요</h3><p class="muted" style="margin:0">자산을 연결하면 총자산과 연금, 절세 현황을 한눈에 볼 수 있습니다.</p></div>'+
+    '<div class="card"><h3>연결할 항목</h3>'+
+    '<label class="check"><input type="checkbox" id="cAsset" checked> <span><b>자산 정보</b><br><span class="muted">타 금융사 계좌·연금·펀드 (마이데이터)</span></span></label>'+
+    '<label class="check"><input type="checkbox" id="cHi" checked> <span><b>건강보험공단 정보</b><br><span class="muted">건강보험료로 소득 구간을 추정해 맞춤 절세 추천에 사용합니다</span></span></label></div>'+
+    '<div class="card"><label class="check"><input type="checkbox" id="cConsent"> <span><b>정보 제공에 동의합니다</b> (필수)<br><span class="muted">동의는 언제든지 마이웰스 설정에서 철회할 수 있습니다. 문구는 준법 검토 후 확정됩니다.</span></span></label></div>'+
+    '<button class="btn" id="goConnect" disabled>연결하기</button>';
+  }
+  function bindConnectIntro(){
+    var c=$('cConsent'), b=$('goConnect');
+    var upd=function(){ b.disabled=!(c.checked && ($('cAsset').checked||$('cHi').checked)); };
+    c.onchange=upd; $('cAsset').onchange=upd; $('cHi').onchange=upd;
+    b.onclick=function(){ startConnect($('cAsset').checked,$('cHi').checked); };
+  }
+  var connTimer=null;
+  function startConnect(asset,hi){
+    ev('connect_start','assets='+asset+' health='+hi);
+    st.screen='S3'; st.connectState='run'; st.pending={asset:asset,hi:hi};
+    renderControls(); render();
+    clearTimeout(connTimer);
+    connTimer=setTimeout(function(){
+      if($('failConnect').checked){ st.connectState='fail'; ev('connect_fail','reason=timeout'); }
+      else {
+        st.connectState='ok';
+        if(st.pending.asset) st.asset=true;
+        if(st.pending.hi) st.hi=true;
+        ev('connect_done','institutions=5');
+      }
+      if(st.screen==='S3') render();
+    },1100);
+  }
+  function sConnect(){
+    if(st.connectState==='run') return '<div class="done"><div class="spin" role="status" aria-label="연결 중"></div><b>자산을 불러오고 있습니다</b><p class="muted">잠시만 기다려 주세요.</p></div>';
+    if(st.connectState==='fail') return '<div class="done"><div class="ok" style="background:var(--bad)">!</div><b>연결하지 못했습니다</b><p class="muted">일시적인 문제일 수 있습니다. 잠시 후 다시 시도해 주세요.</p></div><button class="btn" id="retry">다시 시도</button>';
+    return '<div class="done"><div class="ok">✓</div><b>연결을 마쳤습니다</b><p class="muted">연결한 기관의 자산이 마이웰스에 반영되었습니다.</p></div><button class="btn" id="toDash">대시보드 보기</button>';
+  }
+  function bindConnect(){
+    var r=$('retry'); if(r) r.onclick=function(){ st.stack=['S1']; st.screen='S2'; renderControls(); render(); };
+    var d=$('toDash'); if(d) d.onclick=function(){ st.stack=['S1']; st.screen='S4'; renderControls(); render(); };
+  }
+
+  function sDash(){
+    ev('dashboard_view','path='+(st.stack.length?'banner':'direct')+' income='+(st.hi?'known':'unknown'));
+    var a=assetData(), pct=function(v){return (a.total? v/a.total*100:0).toFixed(1);};
+    var h='<div class="card"><div class="row"><span class="muted">내 총자산 (월평잔 기준 예시)</span><span class="pill'+(st.asset?'':' warn')+'">'+(st.asset?'연결 자산 포함':'하나은행 보유분만')+'</span></div>'+
+    '<div class="big">'+fmt(a.total)+'</div>'+
+    '<div class="bar" role="img" aria-label="자산 구성"><i style="width:'+pct(a.dep)+'%;background:#008485"></i><i style="width:'+pct(a.pen)+'%;background:#f2a900"></i><i style="width:'+pct(a.fund)+'%;background:#4b7bec"></i><i style="width:'+pct(a.etc)+'%;background:#9aa8a7"></i></div>'+
+    '<div class="legend"><span><span class="dot" style="background:#008485"></span>예금 '+fmt(a.dep)+'</span><span><span class="dot" style="background:#f2a900"></span>연금 '+fmt(a.pen)+'</span>'+(st.asset?'<span><span class="dot" style="background:#4b7bec"></span>펀드 '+fmt(a.fund)+'</span><span><span class="dot" style="background:#9aa8a7"></span>기타 '+fmt(a.etc)+'</span>':'')+'</div>';
+    if(!st.asset) h+='<p class="muted" style="margin:10px 0 0">다른 금융사 자산을 연결하면 전체 자산을 볼 수 있습니다.</p><button class="btn sm ghost" id="dConn" style="margin-top:8px">자산 연결하기</button>';
+    h+='</div>';
+    var left=Math.max(LIMIT-PAID,0);
+    h+='<div class="card"><h3>올해 절세 현황 (예시)</h3><div class="row"><span class="muted">연금저축·IRP 납입</span><b>'+fmt(PAID)+' / '+fmt(LIMIT)+'</b></div>'+
+    '<div class="bar" style="margin-top:8px"><i style="width:'+(PAID/LIMIT*100).toFixed(0)+'%;background:#008485"></i></div><p class="muted" style="margin:8px 0 0">예상 남은 납입 가능 금액은 '+fmt(left)+'입니다.</p></div>';
+    h+='<div class="card"><h3>내 소득에 맞는 절세 방법</h3><p class="muted" style="margin:0 0 10px">연금저축·IRP·ISA 중 나에게 맞는 방법을 보여드립니다.</p><button class="btn" id="dRec">절세 방법 보기</button></div>';
+    h+='<div class="card" style="border-color:var(--green)"><div class="row"><h3 style="margin:0">연금 시뮬레이션</h3><span class="tag">추가 기능</span></div><p class="muted" style="margin:6px 0 10px">내 연금으로 은퇴 후 받을 금액을 예상해 보고, 추가로 넣으면 얼마나 달라지는지 확인해 보세요.</p><button class="btn ghost" id="dSim">시뮬레이션 해보기</button></div>';
+    return h;
+  }
+  function bindDash(){
+    var c=$('dConn'); if(c) c.onclick=function(){ go('S2'); };
+    $('dRec').onclick=function(){ go('S5'); };
+    $('dSim').onclick=function(){ ev('pension_sim_view','scope='+(st.asset?'all':'hana')); go('S9'); };
+  }
+
+  function sRec(){
+    var h='';
+    if(!st.hi){
+      return '<div class="notice"><b>건강보험료가 연결되어 있지 않습니다.</b><br>연결하면 이 서비스를 이용할 수 있습니다.</div>'+
+             '<button class="btn" id="hiConn">건강보험공단 연결하기</button>'+
+             '<p class="muted" style="margin-top:10px">건강보험료로 소득 구간을 추정해 맞춤 절세 방법을 보여드립니다. 동의는 언제든 철회할 수 있습니다.</p>';
+    }
+    if($('noIncome').checked){ return null; }
+    ev('recommend_view','income_band=8000-10000 group=personalized');
+    var left=Math.max(LIMIT-PAID,0);
+    h+='<div class="card"><div class="row"><h3 style="margin:0">추정 소득 구간</h3><span class="pill">예상</span></div><div class="big" style="font-size:20px;margin-top:4px">연 8천만 ~ 1억 원</div><p class="muted" style="margin:6px 0 0">건강보험료를 바탕으로 한 추정이며 실제와 다를 수 있습니다.</p></div>';
+    var cards=[
+      {k:'pen',n:'연금저축 추가납입',why:'올해 남은 세액공제 대상 납입 가능 금액은 약 '+fmt(left)+'입니다 (예상).',btn:'추가납입 하기',to:'S6'},
+      {k:'irp',n:'IRP 추가납입',why:'연금저축과 합산해 공제 대상 한도를 함께 관리할 수 있습니다 (예상).',btn:'추가납입 하기',to:'S6'},
+      {k:'isa',n:'ISA 신규가입',why:'계좌 안에서 번 이익에 대한 세금 혜택을 받을 수 있는 상품입니다. 가입 조건 확인이 필요합니다.',btn:'가입하기',to:'S7'}
+    ];
+    cards.forEach(function(c){
+      h+='<div class="card"><h3>'+c.n+'</h3><p class="muted" style="margin:0 0 10px">'+c.why+'</p><button class="btn ghost rc" data-k="'+c.k+'" data-to="'+c.to+'">'+c.btn+'</button></div>';
+    });
+    h+='<p class="muted">절세 금액과 혜택은 개인별 상황에 따라 달라지며 확정된 금액이 아닙니다.</p>';
+    return h;
+  }
+  function bindRec(){
+    var b=$('hiConn'); if(b) b.onclick=function(){
+      ev('connect_start','assets=false health=true');
+      b.disabled=true; b.textContent='연결 중…';
+      setTimeout(function(){
+        if($('failConnect').checked){ ev('connect_fail','reason=timeout'); b.disabled=false; b.textContent='다시 시도'; return; }
+        st.hi=true; ev('connect_done','institutions=1'); render();
+      },900);
+    };
+    Array.prototype.forEach.call(document.querySelectorAll('.rc'),function(x){
+      x.onclick=function(){ ev('recommend_click','product='+x.getAttribute('data-k')); st.selProd=x.getAttribute('data-k'); go(x.getAttribute('data-to')); };
+    });
+  }
+
+  function sAddPay(){
+    var names={pen:'연금저축',irp:'IRP'}; var n=names[st.selProd]||'연금저축';
+    if(st.done==='addpay') return '<div class="done"><div class="ok">✓</div><b>'+n+' 추가납입을 마쳤습니다</b><p class="muted">'+fmt(st.addAmt)+' 납입 (목업). 예상 세액공제는 연말정산 시 확인해 주세요.</p></div><button class="btn" id="home">대시보드로</button>';
+    return '<div class="card"><h3>'+n+' 추가납입</h3><p class="muted" style="margin:0">기존 납입 화면으로 연결되는 영역입니다 (목업).</p>'+
+    '<label class="f" for="amt">납입 금액 (만원)</label><input type="number" id="amt" min="1" step="10" value="'+st.addAmt+'">'+
+    '<p class="muted" id="amtNote" style="margin:8px 0 0"></p></div><button class="btn" id="payGo">납입하기</button>';
+  }
+  function bindAddPay(){
+    var h=$('home'); if(h) h.onclick=function(){ st.stack=['S1']; st.screen='S4'; renderControls(); render(); };
+    var a=$('amt'); if(a){
+      var note=function(){ var v=Number(a.value)||0, left=Math.max(LIMIT-PAID,0);
+        $('amtNote').textContent = v>left ? '입력한 금액이 예상 남은 공제 대상 한도('+fmt(left)+')를 넘습니다. 넘는 금액은 공제 대상이 아닐 수 있습니다.' : '예상 남은 공제 대상 한도는 '+fmt(left)+'입니다.'; };
+      a.oninput=note; note();
+      $('payGo').onclick=function(){ var v=Number(a.value); if(!(v>0)){ a.focus(); return; } st.addAmt=v; st.done='addpay'; ev('addpay_done','product='+(st.selProd||'pen')+' amount_band='+(v<100?'<100':v<300?'100-300':'300+')); render(); };
+    }
+  }
+
+  function sJoin(){
+    if(st.done==='join') return '<div class="done"><div class="ok">✓</div><b>ISA 가입 신청을 마쳤습니다</b><p class="muted">기존 가입 화면으로 연결되는 영역입니다 (목업).</p></div><button class="btn" id="home">대시보드로</button>';
+    return '<div class="card"><h3>ISA 가입</h3><p class="muted" style="margin:0">기존 가입 화면으로 연결되는 영역입니다 (목업). 가입 조건과 비용은 상품 설명서를 확인해 주세요.</p></div>'+
+    '<div class="card"><label class="check"><input type="checkbox" id="jc"> <span>상품 설명서와 유의사항을 확인했습니다 (필수)</span></label></div><button class="btn" id="joinGo" disabled>가입하기</button>';
+  }
+  function bindJoin(){
+    var h=$('home'); if(h) h.onclick=function(){ st.stack=['S1']; st.screen='S4'; renderControls(); render(); };
+    var c=$('jc'); if(c){ c.onchange=function(){ $('joinGo').disabled=!c.checked; };
+      $('joinGo').onclick=function(){ st.done='join'; ev('join_done','product=isa'); render(); }; }
+  }
+
+  function sEmpty(){
+    return '<div class="done"><div class="ok" style="background:#9aa8a7">?</div><b>소득 구간을 추정하지 못했습니다</b><p class="muted">건강보험료 정보가 부족하거나 확인되지 않았습니다. 잠시 후 다시 시도해 주세요.</p></div><button class="btn" id="retryInc">다시 시도</button>';
+  }
+  function bindEmpty(){ var r=$('retryInc'); if(r) r.onclick=function(){ $('noIncome').checked=false; st.screen='S5'; renderControls(); render(); }; }
+
+  function sim(){
+    var s=st.sim, a=assetData();
+    var bal = (s.scope==='all' && st.asset) ? a.allPen : a.hanaPen;
+    var n=Math.max((s.retire-s.age)*12,0), r=s.rate/100/12;
+    var grow=function(b,p){ if(n===0) return b; if(r===0) return b+p*n; var f=Math.pow(1+r,n); return b*f+p*(f-1)/r; };
+    var fv0=grow(bal,0), fv1=grow(bal,s.pay);
+    var m=Math.max(s.years*12,1);
+    var pay=function(fv){ if(r===0) return fv/m; return fv*r/(1-Math.pow(1+r,-m)); };
+    var m0=pay(fv0), m1=pay(fv1);
+    var yearly=Math.min(s.pay*12, Math.max(LIMIT-PAID,0));
+    var tax=yearly*s.credit/100;
+    return {bal:bal,fv0:fv0,fv1:fv1,m0:m0,m1:m1,tax:tax,yearly:yearly,n:n};
+  }
+  function sSim(){
+    var s=st.sim, h='';
+    if(!st.asset){
+      h+='<div class="notice"><b>하나은행 연금만 반영되어 있습니다.</b><br>자산을 연결하면 다른 금융사 연금까지 전체를 볼 수 있습니다.</div><button class="btn sm ghost" id="sConn" style="margin-bottom:12px">자산 연결하기</button>';
+    }
+    h+='<div class="card"><h3>가정 입력</h3><div class="muted">값을 바꾸면 결과가 바로 바뀝니다.</div>'+
+    '<label class="f">연금 범위</label><div class="chips" id="scope"><button class="chip" data-v="hana" aria-pressed="'+(s.scope==='hana'||!st.asset)+'">하나은행 연금</button><button class="chip" data-v="all" aria-pressed="'+(s.scope==='all'&&st.asset)+'"'+(st.asset?'':' disabled')+'>전체 연금</button></div>'+
+    '<div class="row" style="gap:8px"><div style="flex:1"><label class="f" for="age">현재 나이</label><input type="number" id="age" min="20" max="80" value="'+s.age+'"></div><div style="flex:1"><label class="f" for="ret">은퇴 나이</label><input type="number" id="ret" min="30" max="90" value="'+s.retire+'"></div></div>'+
+    '<div class="row" style="gap:8px"><div style="flex:1"><label class="f" for="pay">월 추가납입 (만원)</label><input type="number" id="pay" min="0" step="10" value="'+s.pay+'"></div><div style="flex:1"><label class="f" for="rate">연 수익률 가정 (%)</label><input type="number" id="rate" min="0" max="15" step="0.5" value="'+s.rate+'"></div></div>'+
+    '<div class="row" style="gap:8px"><div style="flex:1"><label class="f" for="yrs">수령 기간 (년)</label><input type="number" id="yrs" min="5" max="40" value="'+s.years+'"></div><div style="flex:1"><label class="f" for="cr">세액공제율 가정</label><select id="cr"><option value="13.2"'+(s.credit===13.2?' selected':'')+'>13.2%</option><option value="16.5"'+(s.credit===16.5?' selected':'')+'>16.5%</option></select></div></div></div>';
+    h+='<div class="card" id="simOut"></div>';
+    h+='<button class="btn" id="simToPay">추가납입 하러 가기</button>';
+    return h;
+  }
+  function simOut(){
+    var o=sim(), s=st.sim, el=$('simOut'); if(!el) return;
+    if(s.retire<=s.age){ el.innerHTML='<div class="notice" style="margin:0">은퇴 나이는 현재 나이보다 커야 합니다.</div>'; return; }
+    el.innerHTML='<h3>예상 결과 <span class="pill">예상</span></h3>'+
+    '<div class="muted">현재 연금 적립액 '+fmt(o.bal)+' · 은퇴까지 '+(s.retire-s.age)+'년</div>'+
+    '<div class="res"><div class="b"><small>추가납입 없을 때</small><strong>월 '+fmt(o.m0)+'</strong><small>은퇴 시점 '+fmt(o.fv0)+'</small></div><div><small>월 '+fmt(s.pay)+' 추가납입 시</small><strong>월 '+fmt(o.m1)+'</strong><small>은퇴 시점 '+fmt(o.fv1)+'</small></div></div>'+
+    '<p style="margin:6px 0">추가납입으로 월 수령액이 약 <b>'+fmt(o.m1-o.m0)+'</b> 늘어날 것으로 예상됩니다.</p>'+
+    '<p style="margin:6px 0">올해 공제 대상으로 보는 납입액 '+fmt(o.yearly)+'에 공제율 '+s.credit+'%를 가정하면 예상 세액공제는 약 <b>'+fmt(o.tax)+'</b>입니다.</p>'+
+    '<p class="muted" style="margin:6px 0 0">수익률·공제율·납입 한도는 가정값이며 실제 결과와 다를 수 있습니다. 확정된 금액이 아닙니다. 산식과 문구는 준법 검토 후 확정됩니다.</p>';
+  }
+  function bindSim(){
+    var s=st.sim;
+    var sc=$('sConn'); if(sc) sc.onclick=function(){ go('S2'); };
+    Array.prototype.forEach.call(document.querySelectorAll('#scope .chip'),function(b){ b.onclick=function(){ if(b.disabled) return; s.scope=b.getAttribute('data-v'); render(); }; });
+    var bindNum=function(id,key,parse){ var el=$(id); el.oninput=function(){ var v=parse(el.value); if(!isNaN(v)){ s[key]=v; ev('pension_sim_done','changed='+key); simOut(); } }; };
+    bindNum('age','age',Number); bindNum('ret','retire',Number); bindNum('pay','pay',Number); bindNum('rate','rate',Number); bindNum('yrs','years',Number);
+    $('cr').onchange=function(){ s.credit=Number($('cr').value); simOut(); };
+    $('simToPay').onclick=function(){ st.selProd='pen'; st.addAmt=Math.max(s.pay,1); go('S6'); };
+    simOut();
+  }
+
+  /* ---------- 렌더 ---------- */
+  function render(){
+    var s=st.screen, html='', t=SCREENS[s];
+    if(s==='S1'){ html=sMain(); t='하나원큐'; }
+    else if(s==='S2'){ html=sConnectIntro(); }
+    else if(s==='S3'){ html=sConnect(); }
+    else if(s==='S4'){ html=sDash(); t='마이웰스'; }
+    else if(s==='S5'){ html=sRec(); if(html===null){ st.screen='S8'; s='S8'; t=SCREENS.S8; html=sEmpty(); } else t='절세 안내'; }
+    else if(s==='S6'){ html=sAddPay(); }
+    else if(s==='S7'){ html=sJoin(); }
+    else if(s==='S8'){ html=sEmpty(); }
+    else if(s==='S9'){ html=sSim(); }
+    screenEl.innerHTML=html; screenEl.scrollTop=0; screenEl.className='screen'+(s==='S1'?' hero':'');
+    titleEl.textContent=t; sidEl.textContent=s; document.querySelector('.appbar').style.display=(s==='S1')?'none':'flex';
+    backEl.hidden = !st.stack.length && s==='S1';
+    if(s!=='S1' && !st.stack.length) backEl.hidden=false;
+    if(s==='S1') bindMain();
+    else if(s==='S2') bindConnectIntro();
+    else if(s==='S3') bindConnect();
+    else if(s==='S4') bindDash();
+    else if(s==='S5') bindRec();
+    else if(s==='S6') bindAddPay();
+    else if(s==='S7') bindJoin();
+    else if(s==='S8') bindEmpty();
+    else if(s==='S9') bindSim();
+    renderControls();
+  }
+  var origBack=back;
+  backEl.onclick=function(){ if(!st.stack.length){ st.screen='S1'; st.done=null; render(); } else origBack(); };
+
+  applyPersona('A');
+})();
+</script>
+</body>
+</html>
